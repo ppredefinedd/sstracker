@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discovery Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a18;
+    --ink-muted: #6b6b65;
+    --ink-faint: #a8a8a0;
+    --surface: #faf9f6;
+    --surface-raised: #ffffff;
+    --surface-tint: #f0ede6;
+    --accent: #2d4a3e;
+    --accent-light: #e8f0ec;
+    --accent-mid: #4a7c65;
+    --gold: #8b6914;
+    --gold-light: #f5edda;
+    --border: rgba(26,26,24,0.12);
+    --border-strong: rgba(26,26,24,0.22);
+    --radius: 12px;
+    --font-display: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+    --font-body: 'Georgia', serif;
+    --font-ui: system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--surface); color: var(--ink); font-family: var(--font-body); min-height: 100vh; }
+
+  /* ── NAV ── */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px; background: var(--surface-raised);
+    border-bottom: 0.5px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .nav-logo { font-family: var(--font-display); font-size: 18px; letter-spacing: 0.04em; color: var(--accent); }
+  .nav-logo span { color: var(--ink-muted); font-weight: 400; font-size: 13px; margin-left: 8px; font-family: var(--font-ui); }
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab {
+    padding: 7px 16px; border-radius: 8px; font-size: 13px; font-family: var(--font-ui);
+    cursor: pointer; border: 0.5px solid transparent; background: transparent;
+    color: var(--ink-muted); transition: all 0.15s;
+  }
+  .nav-tab:hover { background: var(--surface-tint); color: var(--ink); }
+  .nav-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── VIEWS ── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── ADMIN DASHBOARD ── */
+  .admin-wrap { max-width: 900px; margin: 0 auto; padding: 40px 24px; }
+  .admin-header { margin-bottom: 32px; }
+  .admin-header h1 { font-family: var(--font-display); font-size: 30px; font-weight: 400; color: var(--ink); margin-bottom: 6px; }
+  .admin-header p { font-family: var(--font-ui); font-size: 14px; color: var(--ink-muted); }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 36px; }
+  .stat-card {
+    background: var(--surface-raised); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .stat-card .stat-num { font-family: var(--font-display); font-size: 36px; color: var(--accent); }
+  .stat-card .stat-label { font-family: var(--font-ui); font-size: 12px; color: var(--ink-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  .section-title {
+    font-family: var(--font-display); font-size: 20px; font-weight: 400;
+    color: var(--ink); margin-bottom: 16px; padding-bottom: 10px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  /* Add item form */
+  .add-form {
+    background: var(--surface-raised); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 36px;
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label { font-family: var(--font-ui); font-size: 12px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .form-group input, .form-group textarea, .form-group select {
+    font-family: var(--font-ui); font-size: 14px; color: var(--ink);
+    background: var(--surface); border: 0.5px solid var(--border-strong);
+    border-radius: 8px; padding: 10px 12px; outline: none;
+    transition: border-color 0.15s; resize: vertical;
+  }
+  .form-group input:focus, .form-group textarea:focus { border-color: var(--accent-mid); }
+  .btn {
+    font-family: var(--font-ui); font-size: 13px; padding: 10px 20px;
+    border-radius: 8px; cursor: pointer; border: 0.5px solid var(--border-strong);
+    background: transparent; color: var(--ink); transition: all 0.15s;
+  }
+  .btn:hover { background: var(--surface-tint); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-mid); }
+  .btn.danger { color: #a32d2d; border-color: rgba(163,45,45,0.3); }
+  .btn.danger:hover { background: #fcebeb; }
+  .btn.small { padding: 6px 12px; font-size: 12px; }
+  .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Items list */
+  .items-grid { display: flex; flex-direction: column; gap: 14px; }
+  .item-card {
+    background: var(--surface-raised); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px;
+    display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center;
+  }
+  .item-card-left { min-width: 0; }
+  .item-name { font-family: var(--font-display); font-size: 18px; color: var(--ink); margin-bottom: 3px; }
+  .item-artist { font-family: var(--font-ui); font-size: 13px; color: var(--ink-muted); margin-bottom: 10px; }
+  .item-desc { font-family: var(--font-ui); font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 480px; margin-bottom: 14px; }
+  .discovery-bar-wrap { display: flex; align-items: center; gap: 12px; }
+  .discovery-count { font-family: var(--font-display); font-size: 26px; color: var(--accent); line-height: 1; }
+  .discovery-label { font-family: var(--font-ui); font-size: 11px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; }
+  .recent-badge {
+    font-family: var(--font-ui); font-size: 11px; padding: 3px 8px;
+    border-radius: 20px; background: var(--gold-light); color: var(--gold);
+    border: 0.5px solid rgba(139,105,20,0.2);
+  }
+  .item-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .qr-mini { width: 72px; height: 72px; }
+  .qr-mini canvas, .qr-mini img { width: 72px !important; height: 72px !important; }
+
+  /* ── ITEM PAGE (public) ── */
+  .item-page-wrap {
+    max-width: 540px; margin: 0 auto; padding: 48px 24px 64px;
+  }
+  .exhibit-eyebrow {
+    font-family: var(--font-ui); font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.12em; color: var(--ink-muted); margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .exhibit-eyebrow::before { content: ''; display: inline-block; width: 24px; height: 0.5px; background: var(--ink-muted); }
+  .exhibit-title { font-family: var(--font-display); font-size: 38px; font-weight: 400; line-height: 1.15; color: var(--ink); margin-bottom: 10px; }
+  .exhibit-artist { font-family: var(--font-ui); font-size: 15px; color: var(--ink-muted); margin-bottom: 8px; }
+  .exhibit-year { font-family: var(--font-ui); font-size: 13px; color: var(--ink-faint); margin-bottom: 32px; }
+  .exhibit-divider { height: 0.5px; background: var(--border); margin-bottom: 32px; }
+  .exhibit-desc { font-family: var(--font-body); font-size: 16px; line-height: 1.85; color: var(--ink); margin-bottom: 40px; }
+  .discovery-stamp {
+    display: inline-flex; align-items: center; gap: 14px;
+    background: var(--accent-light); border: 0.5px solid rgba(45,74,62,0.2);
+    border-radius: 100px; padding: 14px 24px 14px 18px;
+  }
+  .stamp-icon {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+  }
+  .stamp-icon svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .stamp-text-main { font-family: var(--font-display); font-size: 16px; color: var(--accent); }
+  .stamp-text-sub { font-family: var(--font-ui); font-size: 12px; color: var(--accent-mid); margin-top: 1px; }
+  .discovered-already .stamp-icon { background: var(--gold); }
+  .discovered-already .stamp-text-main { color: var(--gold); }
+  .discovered-already .stamp-text-sub { color: rgba(139,105,20,0.8); }
+  .total-discoverers { font-family: var(--font-ui); font-size: 13px; color: var(--ink-faint); margin-top: 16px; }
+
+  /* QR modal */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(26,26,24,0.6); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface-raised); border-radius: 16px;
+    padding: 32px; max-width: 380px; width: 90%;
+    text-align: center;
+  }
+  .modal h2 { font-family: var(--font-display); font-size: 22px; font-weight: 400; margin-bottom: 6px; }
+  .modal p { font-family: var(--font-ui); font-size: 13px; color: var(--ink-muted); margin-bottom: 24px; }
+  #modal-qr { display: flex; justify-content: center; margin-bottom: 20px; }
+  #modal-qr canvas, #modal-qr img { border-radius: 8px; }
+  .modal-url { font-family: var(--font-ui); font-size: 11px; color: var(--ink-faint); word-break: break-all; margin-bottom: 20px; background: var(--surface); padding: 10px; border-radius: 8px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: center; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 60px 24px; }
+  .empty-state h3 { font-family: var(--font-display); font-size: 22px; font-weight: 400; color: var(--ink-muted); margin-bottom: 8px; }
+  .empty-state p { font-family: var(--font-ui); font-size: 14px; color: var(--ink-faint); }
+
+  @media (max-width: 600px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .item-card { grid-template-columns: 1fr; }
+    .item-actions { flex-direction: row; align-items: center; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Exhibit<span>Discovery Tracker</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchView('admin')">Admin</button>
+    <button class="nav-tab" onclick="switchView('preview')">Item Preview</button>
+  </div>
+</nav>
+
+<!-- ══════════════ ADMIN VIEW ══════════════ -->
+<div id="view-admin" class="view active">
+  <div class="admin-wrap">
+    <div class="admin-header">
+      <h1>Exhibit Dashboard</h1>
+      <p>Manage artworks and track visitor discoveries via QR code scans.</p>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-items">0</div>
+        <div class="stat-label">Total items</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-discoveries">0</div>
+        <div class="stat-label">Total discoveries</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-top">—</div>
+        <div class="stat-label">Most discovered</div>
+      </div>
+    </div>
+
+    <!-- Add item -->
+    <div class="section-title">Add new artwork</div>
+    <div class="add-form">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Artwork title *</label>
+          <input type="text" id="f-title" placeholder="e.g. Starry Night" />
+        </div>
+        <div class="form-group">
+          <label>Artist</label>
+          <input type="text" id="f-artist" placeholder="e.g. Vincent van Gogh" />
+        </div>
+        <div class="form-group">
+          <label>Year / medium</label>
+          <input type="text" id="f-year" placeholder="e.g. 1889 · Oil on canvas" />
+        </div>
+        <div class="form-group">
+          <label>Room / location</label>
+          <input type="text" id="f-room" placeholder="e.g. Gallery 3, West Wing" />
+        </div>
+        <div class="form-group full">
+          <label>Description</label>
+          <textarea id="f-desc" rows="3" placeholder="Tell visitors about this artwork..."></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn primary" onclick="addItem()">Add artwork</button>
+      </div>
+    </div>
+
+    <!-- Items list -->
+    <div class="section-title">Artworks <span id="items-count" style="font-family:var(--font-ui);font-size:14px;color:var(--ink-muted);"></span></div>
+    <div class="items-grid" id="items-list">
+      <div class="empty-state">
+        <h3>No artworks yet</h3>
+        <p>Add your first artwork above to get started.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ ITEM PUBLIC PAGE VIEW ══════════════ -->
+<div id="view-preview" class="view">
+  <div class="item-page-wrap" id="item-page-content">
+    <div class="empty-state" style="padding-top:80px;">
+      <h3>No item selected</h3>
+      <p>Click "Preview" on an artwork in the Admin view to see how it looks to visitors.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ QR MODAL ══════════════ -->
+<div class="modal-overlay" id="qr-modal" onclick="closeModal(event)">
+  <div class="modal">
+    <h2 id="modal-title">QR Code</h2>
+    <p id="modal-subtitle">Visitors scan this to discover the artwork</p>
+    <div id="modal-qr"></div>
+    <div class="modal-url" id="modal-url-text"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="downloadQR()">Download PNG</button>
+      <button class="btn primary" onclick="closeModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let items = JSON.parse(localStorage.getItem('exhibit_items') || '[]');
+let currentQRItem = null;
+
+function save() {
+  localStorage.setItem('exhibit_items', JSON.stringify(items));
+}
+
+function genId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+// Build the URL for an item's public page
+function itemURL(id) {
+  return window.location.href.split('?')[0] + '?item=' + id;
+}
+
+// ── SWITCH VIEWS ──
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── ADD ITEM ──
+function addItem() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { alert('Please enter an artwork title.'); return; }
+  const item = {
+    id: genId(),
+    title,
+    artist: document.getElementById('f-artist').value.trim(),
+    year: document.getElementById('f-year').value.trim(),
+    room: document.getElementById('f-room').value.trim(),
+    desc: document.getElementById('f-desc').value.trim(),
+    discoveries: [],
+    createdAt: Date.now()
+  };
+  items.unshift(item);
+  save();
+  ['f-title','f-artist','f-year','f-room','f-desc'].forEach(id => document.getElementById(id).value = '');
+  renderList();
+}
+
+// ── DELETE ITEM ──
+function deleteItem(id) {
+  if (!confirm('Remove this artwork and all its discovery data?')) return;
+  items = items.filter(i => i.id !== id);
+  save();
+  renderList();
+}
+
+// ── RENDER ADMIN LIST ──
+function renderList() {
+  const list = document.getElementById('items-list');
+  const totalDisc = items.reduce((a,i) => a + i.discoveries.length, 0);
+  const top = items.length ? items.reduce((a,b) => b.discoveries.length > a.discoveries.length ? b : a, items[0]) : null;
+  document.getElementById('stat-items').textContent = items.length;
+  document.getElementById('stat-discoveries').textContent = totalDisc;
+  document.getElementById('stat-top').textContent = top && top.discoveries.length > 0 ? top.discoveries.length : '—';
+  document.getElementById('items-count').textContent = items.length ? '(' + items.length + ')' : '';
+
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-state"><h3>No artworks yet</h3><p>Add your first artwork above to get started.</p></div>';
+    return;
+  }
+
+  list.innerHTML = items.map(item => {
+    const count = item.discoveries.length;
+    const lastDisc = count > 0 ? item.discoveries[count-1] : null;
+    const isRecent = lastDisc && (Date.now() - lastDisc.time < 3600000);
+    return `
+    <div class="item-card">
+      <div class="item-card-left">
+        <div class="item-name">${esc(item.title)}</div>
+        ${item.artist ? `<div class="item-artist">${esc(item.artist)}${item.year ? ' · ' + esc(item.year) : ''}</div>` : ''}
+        ${item.desc ? `<div class="item-desc">${esc(item.desc)}</div>` : ''}
+        <div class="discovery-bar-wrap">
+          <div>
+            <div class="discovery-count">${count}</div>
+            <div class="discovery-label">discoverie${count !== 1 ? 's' : ''}</div>
+          </div>
+          ${isRecent ? '<span class="recent-badge">Recent scan</span>' : ''}
+          ${item.room ? `<span style="font-family:var(--font-ui);font-size:12px;color:var(--ink-faint);margin-left:12px;">📍 ${esc(item.room)}</span>` : ''}
+        </div>
+      </div>
+      <div class="item-actions">
+        <div class="qr-mini" id="qr-mini-${item.id}"></div>
+        <button class="btn small" onclick="openQRModal('${item.id}')">Full QR</button>
+        <button class="btn small" onclick="previewItem('${item.id}')">Preview</button>
+        <button class="btn small danger" onclick="deleteItem('${item.id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Render mini QRs
+  items.forEach(item => {
+    const el = document.getElementById('qr-mini-' + item.id);
+    if (el) {
+      el.innerHTML = '';
+      new QRCode(el, { text: itemURL(item.id), width: 72, height: 72, colorDark: '#1a1a18', colorLight: '#faf9f6' });
+    }
+  });
+}
+
+// ── QR MODAL ──
+function openQRModal(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  currentQRItem = item;
+  document.getElementById('modal-title').textContent = item.title;
+  document.getElementById('modal-subtitle').textContent = item.artist ? 'by ' + item.artist : 'Scan to discover this artwork';
+  const url = itemURL(id);
+  document.getElementById('modal-url-text').textContent = url;
+  const qrEl = document.getElementById('modal-qr');
+  qrEl.innerHTML = '';
+  new QRCode(qrEl, { text: url, width: 220, height: 220, colorDark: '#1a1a18', colorLight: '#ffffff' });
+  document.getElementById('qr-modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('qr-modal')) {
+    document.getElementById('qr-modal').classList.remove('open');
+  }
+}
+
+function downloadQR() {
+  const canvas = document.querySelector('#modal-qr canvas');
+  if (!canvas) return;
+  const link = document.createElement('a');
+  link.download = (currentQRItem ? currentQRItem.title.replace(/\s+/g,'_') : 'qr') + '_qr.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ── PREVIEW ITEM PAGE ──
+function previewItem(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  renderItemPage(item, false);
+  // Switch to preview tab
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-preview').classList.add('active');
+  document.querySelectorAll('.nav-tab')[1].classList.add('active');
+}
+
+// ── RENDER ITEM PAGE (public-facing) ──
+function renderItemPage(item, doDiscover) {
+  const count = item.discoveries.length;
+  const fingerprint = getFingerprint();
+  const alreadyDiscovered = item.discoveries.some(d => d.fp === fingerprint);
+
+  if (doDiscover && !alreadyDiscovered) {
+    item.discoveries.push({ fp: fingerprint, time: Date.now() });
+    save();
+  }
+
+  const finalCount = item.discoveries.length;
+  const isNew = doDiscover && !alreadyDiscovered;
+  const wasAlready = doDiscover && alreadyDiscovered;
+
+  const stamp = isNew
+    ? `<div class="discovery-stamp">
+        <div class="stamp-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div><div class="stamp-text-main">You discovered this!</div><div class="stamp-text-sub">Welcome to the exhibit.</div></div>
+      </div>`
+    : wasAlready
+    ? `<div class="discovery-stamp discovered-already">
+        <div class="stamp-icon" style="background:var(--gold)"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" stroke="none" fill="#fff"/></svg></div>
+        <div><div class="stamp-text-main" style="color:var(--gold)">Already discovered</div><div class="stamp-text-sub" style="color:rgba(139,105,20,0.8)">Welcome back!</div></div>
+      </div>`
+    : `<div class="discovery-stamp">
+        <div class="stamp-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+        <div><div class="stamp-text-main">Preview mode</div><div class="stamp-text-sub">Visitors will be counted on scan</div></div>
+      </div>`;
+
+  document.getElementById('item-page-content').innerHTML = `
+    <div class="exhibit-eyebrow">Exhibit discovery</div>
+    <div class="exhibit-title">${esc(item.title)}</div>
+    ${item.artist ? `<div class="exhibit-artist">${esc(item.artist)}</div>` : ''}
+    ${item.year ? `<div class="exhibit-year">${esc(item.year)}</div>` : ''}
+    <div class="exhibit-divider"></div>
+    ${item.desc ? `<div class="exhibit-desc">${esc(item.desc).replace(/\n/g,'<br>')}</div>` : ''}
+    ${stamp}
+    <div class="total-discoverers" style="margin-top:20px;">${finalCount} visitor${finalCount !== 1 ? 's' : ''} have discovered this work</div>
+    ${item.room ? `<div style="font-family:var(--font-ui);font-size:12px;color:var(--ink-faint);margin-top:10px;">📍 ${esc(item.room)}</div>` : ''}
+  `;
+}
+
+// ── FINGERPRINT (simple, privacy-respecting) ──
+function getFingerprint() {
+  let fp = localStorage.getItem('visitor_fp');
+  if (!fp) {
+    fp = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('visitor_fp', fp);
+  }
+  return fp;
+}
+
+// ── ESCAPE HTML ──
+function esc(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── URL ROUTING (handle ?item=ID) ──
+function checkRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const itemId = params.get('item');
+  if (itemId) {
+    const item = items.find(i => i.id === itemId);
+    if (item) {
+      // Hide nav and show only item page
+      document.querySelector('nav').style.display = 'none';
+      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+      document.getElementById('view-preview').classList.add('active');
+      document.body.style.background = '#faf9f6';
+      renderItemPage(item, true);
+      renderList();
+    } else {
+      document.getElementById('item-page-content').innerHTML = `<div class="empty-state" style="padding-top:80px;"><h3>Artwork not found</h3><p>This QR code may be outdated.</p></div>`;
+      document.querySelector('nav').style.display = 'none';
+      document.getElementById('view-preview').classList.add('active');
+      document.getElementById('view-admin').classList.remove('active');
+    }
+  }
+}
+
+// ── INIT ──
+renderList();
+checkRoute();
+</script>
+</body>
+</html>
